@@ -26,17 +26,19 @@ function inline(t: string): ReactNode[] {
 }
 
 /** Minimal, safe text formatting: headings, bullets, bold, paragraphs (no HTML injection). */
-/** Tiny markdown: # / ## headings, - or * bullets, 1. numbered lists, **bold**, *italic*, links.
+/** Tiny markdown: # / ## headings, - or * bullets, 1. numbered lists, **bold**, | tables | and ![alt](https://…) pictures.
  *  Works line by line, so teachers don't need blank lines between blocks. */
 export function RichText({ text }: { text: string }) {
-  type B = { k: 'h1' | 'h2' | 'p' | 'ul' | 'ol'; lines: string[] };
+  type B = { k: 'h1' | 'h2' | 'p' | 'ul' | 'ol' | 'table' | 'img'; lines: string[] };
   const blocks: B[] = [];
-  const push = (k: B['k'], l: string) => { const last = blocks[blocks.length - 1]; if (last && last.k === k && (k === 'ul' || k === 'ol' || k === 'p')) last.lines.push(l); else blocks.push({ k, lines: [l] }); };
+  const push = (k: B['k'], l: string) => { const last = blocks[blocks.length - 1]; if (last && last.k === k && (k === 'ul' || k === 'ol' || k === 'p' || k === 'table')) last.lines.push(l); else blocks.push({ k, lines: [l] }); };
   for (const raw of text.replace(/\r/g, '').split('\n')) {
     const l = raw.trimEnd();
     if (!l.trim()) { blocks.push({ k: 'p', lines: [] }); continue; } // blank line ends the paragraph
     let m;
     if ((m = l.match(/^\s*(#{1,3})\s+(.*)$/))) blocks.push({ k: m[1].length === 1 ? 'h1' : 'h2', lines: [m[2]] });
+    else if ((m = l.match(/^\s*!\[([^\]]*)\]\((https?:\/\/[^\s)]+)\)\s*$/))) blocks.push({ k: 'img', lines: [m[2], m[1]] });
+    else if (/^\s*\|.*\|\s*$/.test(l)) push('table', l.trim());
     else if ((m = l.match(/^\s*[-*•]\s+(.*)$/))) push('ul', m[1]);
     else if ((m = l.match(/^\s*\d+[.)]\s+(.*)$/))) push('ol', m[1]);
     else push('p', l);
@@ -48,8 +50,26 @@ export function RichText({ text }: { text: string }) {
         : b.k === 'h2' ? <h3 key={i} className="text-lg font-bold text-slate-900">{inline(b.lines[0])}</h3>
         : b.k === 'ul' ? <ul key={i} className="list-disc pl-6 space-y-1">{b.lines.map((l, j) => <li key={j}>{inline(l)}</li>)}</ul>
         : b.k === 'ol' ? <ol key={i} className="list-decimal pl-6 space-y-1">{b.lines.map((l, j) => <li key={j}>{inline(l)}</li>)}</ol>
+        : b.k === 'img' ? <img key={i} src={b.lines[0]} alt={b.lines[1]} loading="lazy" className="w-full max-h-[28rem] object-contain rounded-3xl bg-slate-50" />
+        : b.k === 'table' ? <RichTable key={i} lines={b.lines} />
         : <p key={i}>{b.lines.map((l, j) => <span key={j}>{inline(l)}{j < b.lines.length - 1 && <br />}</span>)}</p>,
       )}
+    </div>
+  );
+}
+
+/** | a | b | rows; a |---|---| line under the first row makes that row the heading. */
+function RichTable({ lines }: { lines: string[] }) {
+  const rows = lines.map((l) => l.slice(1, -1).split('|').map((c) => c.trim()));
+  const rule = (r?: string[]) => !!r && r.every((c) => /^:?-{3,}:?$/.test(c));
+  const head = rule(rows[1]) ? rows[0] : null;
+  const body = (head ? rows.slice(2) : rows).filter((r) => !rule(r));
+  return (
+    <div className="overflow-x-auto rounded-2xl border border-slate-200">
+      <table className="w-full text-sm text-start">
+        {head && <thead className="bg-indigo-50 text-indigo-900"><tr>{head.map((c, i) => <th key={i} className="px-4 py-2.5 font-bold text-start">{inline(c)}</th>)}</tr></thead>}
+        <tbody className="divide-y divide-slate-100 bg-white">{body.map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j} className="px-4 py-2.5 align-top">{inline(c)}</td>)}</tr>)}</tbody>
+      </table>
     </div>
   );
 }
@@ -76,9 +96,9 @@ export function LessonView({ lesson: l, quizMode = 'preview', quizKeys, quizExpl
       {kind === 'pdf' && file && <iframe src={file} title={l.title} className="w-full h-[75vh] rounded-3xl border border-slate-100 mb-4" />}
       {(kind === 'pptx' || kind === 'docx') && file && <iframe src={officeEmbed(file)} title={l.title} className="w-full h-[70vh] rounded-3xl border border-slate-100 mb-4" />}
       {file && ['pdf', 'pptx', 'docx', 'audio', 'image'].includes(kind) && <a href={file} target="_blank" rel="noreferrer" className="mb-6 inline-flex items-center gap-2 text-sm font-bold text-indigo-600"><Download size={16} />Download / open file</a>}
-      {data.transcript && <details className="mb-6 rounded-2xl border border-slate-200 bg-slate-50 group"><summary className="px-4 py-3 cursor-pointer text-sm font-bold text-slate-700 flex items-center gap-2"><ChevronDown size={16} className="group-open:rotate-180 transition-transform" />Transcript</summary><div className="px-4 pb-4 text-sm"><RichText text={data.transcript} /></div></details>}
+      {data.transcript && <details className="mb-6 rounded-2xl border border-slate-200 bg-slate-50 group"><summary className="px-4 py-3 cursor-pointer text-sm font-bold text-slate-700 flex items-center gap-2"><ChevronDown size={16} className="group-open:rotate-180 transition-transform" />Transcript</summary><div data-no-i18n dir="auto" className="px-4 pb-4 text-sm"><RichText text={data.transcript} /></div></details>}
       {l.duration_min && <p className="text-xs font-bold text-slate-400 uppercase mb-3 flex items-center gap-1"><Clock size={12} />{l.duration_min} min</p>}
-      {l.content ? <RichText text={l.content} /> : kind === 'text' && !video && <p className="text-slate-400 text-sm">This lesson has no content yet.</p>}
+      {l.content ? <div data-no-i18n dir="auto"><RichText text={l.content} /></div> : kind === 'text' && !video && <p className="text-slate-400 text-sm">This lesson has no content yet.</p>}
       {kind === 'vocabulary' && <VocabList items={data.vocab ?? []} />}
       {kind === 'quiz' && <QuizBlock key={JSON.stringify(l.quiz)} lessonId={l.id} quiz={l.quiz ?? []} mode={quizMode} keys={quizKeys} explanations={quizExplanations} />}
       {(kind === 'writing' || kind === 'speaking') && (quizMode === 'take' && l.id ? <StudentWork lessonId={l.id} kind={kind} minWords={data.min_words} />
@@ -95,8 +115,8 @@ function VocabList({ items }: { items: { term: string; definition: string; examp
     <div className="mt-6 grid sm:grid-cols-2 gap-3">
       {items.map((v, i) => (
         <button key={i} onClick={() => setOpen((o) => { const n = new Set(o); n.has(i) ? n.delete(i) : n.add(i); return n; })} className="text-left p-4 rounded-2xl border border-slate-200 bg-white hover:border-indigo-200">
-          <p className="text-lg font-extrabold text-indigo-700">{v.term}</p>
-          {open.has(i) ? <><p className="text-sm text-slate-700 mt-1">{v.definition}</p>{v.example && <p className="text-sm text-slate-500 italic mt-1">“{v.example}”</p>}</>
+          <p data-no-i18n dir="auto" className="text-lg font-extrabold text-indigo-700">{v.term}</p>
+          {open.has(i) ? <><p data-no-i18n dir="auto" className="text-sm text-slate-700 mt-1">{v.definition}</p>{v.example && <p data-no-i18n dir="auto" className="text-sm text-slate-500 italic mt-1">“{v.example}”</p>}</>
             : <p className="text-xs text-slate-400 mt-1">Tap to see the meaning</p>}
         </button>
       ))}
@@ -230,9 +250,9 @@ function QuizBlock({ lessonId, quiz, mode, keys: givenKeys, explanations: givenE
         const ok = res?.results?.[i];
         return (
           <div key={i}>
-            {showPassage && <div className="mb-3 p-4 rounded-2xl bg-indigo-50/60 border border-indigo-100 text-sm"><RichText text={q.passage!} /></div>}
+            {showPassage && <div data-no-i18n dir="auto" className="mb-3 p-4 rounded-2xl bg-indigo-50/60 border border-indigo-100 text-sm"><RichText text={q.passage!} /></div>}
             <div className={`p-5 rounded-3xl border bg-white shadow-sm ${res ? (ok ? 'border-emerald-200' : 'border-red-200') : 'border-slate-100'}`}>
-              {t !== 'gap' && <p className="font-bold text-slate-900 mb-3"><span className="text-slate-400 mr-2">{i + 1}.</span>{q.prompt}</p>}
+              {t !== 'gap' && <p data-no-i18n dir="auto" className="font-bold text-slate-900 mb-3"><span className="text-slate-400 me-2">{i + 1}.</span>{q.prompt}</p>}
               {(t === 'single' || t === 'multiple') && (
                 <div className="grid sm:grid-cols-2 gap-2">{(q.options ?? []).map((o, j) => {
                   const chosen = t === 'single' ? a === j : (a as number[]).includes(j);
@@ -243,7 +263,7 @@ function QuizBlock({ lessonId, quiz, mode, keys: givenKeys, explanations: givenE
                     <button key={j} disabled={done} onClick={() => set(i, t === 'single' ? j : chosen ? (a as number[]).filter((x) => x !== j) : [...(a as number[]), j])}
                       className={`text-left px-4 py-3 rounded-2xl border text-sm font-medium flex items-center gap-2 ${correct ? 'border-emerald-300 bg-emerald-50 text-emerald-800' : wrong ? 'border-red-300 bg-red-50 text-red-700' : chosen ? 'border-orange-400 bg-orange-50 text-orange-800' : 'border-slate-200 text-slate-700'}`}>
                       <span className={`w-5 h-5 shrink-0 grid place-items-center border ${t === 'multiple' ? 'rounded-md' : 'rounded-full'} ${chosen ? 'bg-orange-500 border-orange-500 text-white' : 'border-slate-300'}`}>{chosen && <CheckCircle2 size={12} />}</span>
-                      <span className="flex-1">{o}</span>{correct && <CheckCircle2 size={16} />}{wrong && <XCircle size={16} />}
+                      <span data-no-i18n dir="auto" className="flex-1 text-start">{o}</span>{correct && <CheckCircle2 size={16} />}{wrong && <XCircle size={16} />}
                     </button>
                   );
                 })}</div>
@@ -251,7 +271,7 @@ function QuizBlock({ lessonId, quiz, mode, keys: givenKeys, explanations: givenE
               {t === 'multiple' && !done && <p className="text-[11px] text-slate-400 mt-2">Choose all that apply.</p>}
               {t === 'short' && <input disabled={done} value={(a as string) ?? ''} onChange={(e) => set(i, e.target.value)} className="w-full px-4 py-3 rounded-2xl border border-slate-200 text-sm" placeholder="Type your answer" />}
               {t === 'gap' && (
-                <p className="font-bold text-slate-900 leading-[2.6]"><span className="text-slate-400 mr-2">{i + 1}.</span>
+                <p data-no-i18n dir="auto" className="font-bold text-slate-900 leading-[2.6]"><span className="text-slate-400 me-2">{i + 1}.</span>
                   {q.prompt.split(/_{3,}/).map((part, g, arr) => (
                     <span key={g}>{part}{g < arr.length - 1 && <input disabled={done} value={((a as string[]) ?? [])[g] ?? ''} onChange={(e) => set(i, (a as string[]).map((x, y) => (y === g ? e.target.value : x)))}
                       className="mx-1 w-32 px-2 py-1 rounded-lg border-b-2 border-orange-300 bg-orange-50/50 text-center text-sm font-semibold focus:outline-none" />}</span>
@@ -260,20 +280,20 @@ function QuizBlock({ lessonId, quiz, mode, keys: givenKeys, explanations: givenE
               )}
               {t === 'match' && (
                 <div className="space-y-2">{(q.left ?? []).map((l, li) => (
-                  <div key={li} className="grid grid-cols-2 gap-2 items-center"><span className="px-4 py-2.5 rounded-xl bg-slate-50 text-sm font-semibold">{l}</span>
+                  <div key={li} className="grid grid-cols-2 gap-2 items-center"><span data-no-i18n dir="auto" className="px-4 py-2.5 rounded-xl bg-slate-50 text-sm font-semibold">{l}</span>
                     <select disabled={done} value={(a as number[])[li]} onChange={(e) => set(i, (a as number[]).map((x, y) => (y === li ? Number(e.target.value) : x)))} className="px-3 py-2.5 rounded-xl border border-slate-200 text-sm">
-                      <option value={-1}>— Choose —</option>{(q.right ?? []).map((r, ri) => <option key={ri} value={ri}>{r}</option>)}</select></div>
+                      <option value={-1}>— Choose —</option>{(q.right ?? []).map((r, ri) => <option key={ri} value={ri} data-no-i18n>{r}</option>)}</select></div>
                 ))}</div>
               )}
               {t === 'order' && (
                 <div className="space-y-1.5">{(a as number[]).map((idx, pos, arr) => (
-                  <div key={idx} className="flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-200 text-sm font-semibold"><span className="text-slate-400 w-5">{pos + 1}.</span><span className="flex-1">{(q.items ?? [])[idx]}</span>
+                  <div key={idx} className="flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-200 text-sm font-semibold"><span className="text-slate-400 w-5">{pos + 1}.</span><span data-no-i18n dir="auto" className="flex-1">{(q.items ?? [])[idx]}</span>
                     {!done && <><button disabled={pos === 0} onClick={() => { const n = [...arr]; [n[pos - 1], n[pos]] = [n[pos], n[pos - 1]]; set(i, n); }} className="p-1 text-slate-400 disabled:opacity-30"><ArrowUp size={14} /></button>
                       <button disabled={pos === arr.length - 1} onClick={() => { const n = [...arr]; [n[pos + 1], n[pos]] = [n[pos], n[pos + 1]]; set(i, n); }} className="p-1 text-slate-400 disabled:opacity-30"><ArrowDown size={14} /></button></>}</div>
                 ))}</div>
               )}
-              {keys && t !== 'single' && t !== 'multiple' && <p className="mt-3 text-sm text-emerald-700"><b>Answer:</b> {answerText(q, keys[i])}</p>}
-              {ex?.[i] && <p className="mt-2 text-sm text-slate-600 p-3 rounded-xl bg-slate-50"><b>Why:</b> {ex[i]}</p>}
+              {keys && t !== 'single' && t !== 'multiple' && <p className="mt-3 text-sm text-emerald-700"><b>Answer:</b> <span data-no-i18n dir="auto">{answerText(q, keys[i])}</span></p>}
+              {ex?.[i] && <p className="mt-2 text-sm text-slate-600 p-3 rounded-xl bg-slate-50"><b>Why:</b> <span data-no-i18n dir="auto">{ex[i]}</span></p>}
             </div>
           </div>
         );

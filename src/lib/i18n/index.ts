@@ -31,6 +31,10 @@ const WORDS: Record<string, string> = {
 
 // Dynamic text: patterns tried when there is no exact match.
 const PATTERNS: [RegExp, (...m: string[]) => string][] = [
+  [/^Uploading files (\d+) \/ (\d+)$/, (_, a, b) => `جارٍ رفع الملفات ${a} / ${b}`],
+  [/^Saving modules (\d+) \/ (\d+)$/, (_, a, b) => `جارٍ حفظ الوحدات ${a} / ${b}`],
+  [/^(\d+) modules$/, (_, n) => `${n} وحدات`],
+  [/^(\d+) files$/, (_, n) => `${n} ملفًا`],
   [/^Study options \((\d+)\)$/, (_, n) => `خيارات الدراسة (${n})`],
   [/^Study options · (.+)$/, (_, a) => `خيارات الدراسة · ${a}`],
   [/^From (.+)$/, (_, a) => `ابتداءً من ${a}`],

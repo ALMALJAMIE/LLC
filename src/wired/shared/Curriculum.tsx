@@ -12,6 +12,7 @@ import { supabase } from '../../lib/supabase';
 import { fmtDateTime, useData } from '../../lib/db';
 import { uploadMedia } from '../../lib/media';
 import { DemoNotice, Field, Modal, Page, PageHero, SearchInput, Spinner, StatusPill, btnGhost, btnPrimary, inputCls, toast } from '../../components/ui';
+import { ImportCourse } from './ImportCourse';
 import { LessonView, type LessonData, type LessonKind, type QuizQ } from './LessonView';
 import { parseQuiz, quizToText, QTYPES, QUIZ_HELP, type QuizKey } from '../../lib/questions';
 
@@ -56,6 +57,7 @@ export function CurriculumList() {
   const courses = useMyCourses();
   const [q, setQ] = useState('');
   const [page, setPage] = useState(1);
+  const [importing, setImporting] = useState(false);
   const list = (courses.data ?? []).filter((c) => `${c.code} ${c.title}`.toLowerCase().includes(q.toLowerCase()));
   const per = 9, pages = Math.max(1, Math.ceil(list.length / per));
   const rows = list.slice((page - 1) * per, page * per);
@@ -65,7 +67,9 @@ export function CurriculumList() {
       <PageHero badge="Content Management" badgeColor="indigo" title={lead ? 'Course Curriculum' : 'Lessons'} illus="curriculum"
         subtitle={lead ? 'Structure your courses. Select a course below to view its details or open the curriculum builder.' : 'Prepare content for the courses you teach. What you add goes to the academic team for approval.'}>
         <SearchInput value={q} onChange={(v) => { setQ(v); setPage(1); }} placeholder="Search your courses..." />
+        {lead && <button onClick={() => setImporting(true)} className={`${btnGhost} mt-3`}><Upload size={16} />Import course</button>}
       </PageHero>
+      {importing && <ImportCourse onClose={() => setImporting(false)} onDone={(id) => nav(`${root(user.role)}/${id}/view`)} />}
       {courses.loading ? <Spinner /> : !rows.length ? <p className="text-center text-slate-400 py-12">{courses.data?.length ? 'No courses match your search.' : lead ? 'No courses yet.' : 'No courses assigned to you yet.'}</p> : (
         <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-5">{rows.map((c) => (
           <div key={c.id} className="bg-white rounded-3xl border border-slate-100 shadow-sm p-6 flex flex-col">

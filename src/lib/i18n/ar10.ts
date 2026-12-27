@@ -43,5 +43,16 @@ const ar10: Record<string, string> = {
   "Test first": "اختبر أولًا",
   "The code changes every 20 seconds. Students scan it or type it now.": "يتغير الرمز كل 20 ثانية. يمسحه الطلاب أو يكتبونه الآن.",
   "Check-in opens 15 minutes before the class.": "يفتح تسجيل الحضور قبل الحصة بـ 15 دقيقة.",
+  "Import course": "استيراد دورة",
+  "Import": "استيراد",
+  "Choose file": "اختيار ملف",
+  "Choose a course file (.json). The course is created as a draft, so students cannot see it until you publish it.": "اختر ملف دورة (.json). تُنشأ الدورة مسودة، فلا يراها الطلاب حتى تنشرها.",
+  "This is not a course file.": "هذا ليس ملف دورة.",
+  "Code and title are required.": "الرمز والعنوان مطلوبان.",
+  "Write the price in USD (0 = free).": "اكتب السعر بالدولار (0 = مجاني).",
+  "Sign in with a real account to import a course.": "سجّل الدخول بحساب حقيقي لاستيراد دورة.",
+  "A course with this code already exists. Choose another code.": "توجد دورة بهذا الرمز. اختر رمزًا آخر.",
+  "Creating the course…": "جارٍ إنشاء الدورة…",
+  "Course imported as a draft": "استُوردت الدورة مسودةً",
 };
 export default ar10;
